@@ -5,6 +5,20 @@
   <title>
    Ipiranga Terceiros
   </title>
+    <!-- No <head> do seu HTML: -->
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#273d77">
+<link rel="apple-touch-icon" href="./icons/icon-192x192.png">
+
+<!-- No final da <script> no body: -->
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js')
+      .then(reg => console.log('Service Worker registrado com sucesso:', reg.scope))
+      .catch(err => console.log('Falha ao registrar Service Worker:', err));
+  });
+}
   <link href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E%F0%9F%9A%9C%3C/text%3E%3C/svg%3E" rel="icon"/>
   <meta content="width=device-width,initial-scale=1,viewport-fit=cover" name="viewport"/>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
@@ -207,20 +221,7 @@ dialog input { display: block; width: 100%; margin-top: 5px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
-   <!-- No <head> do seu HTML: -->
-<link rel="manifest" href="./manifest.json">
-<meta name="theme-color" content="#273d77">
-<link rel="apple-touch-icon" href="./icons/icon-192x192.png">
-
-<!-- No final da <script> no body: -->
-<script>
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js')
-      .then(reg => console.log('Service Worker registrado com sucesso:', reg.scope))
-      .catch(err => console.log('Falha ao registrar Service Worker:', err));
-  });
-}
+ 
   </style>
  </head>
  <body>
