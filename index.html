@@ -207,6 +207,20 @@ dialog input { display: block; width: 100%; margin-top: 5px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
+   <!-- No <head> do seu HTML: -->
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#273d77">
+<link rel="apple-touch-icon" href="./icons/icon-192x192.png">
+
+<!-- No final da <script> no body: -->
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js')
+      .then(reg => console.log('Service Worker registrado com sucesso:', reg.scope))
+      .catch(err => console.log('Falha ao registrar Service Worker:', err));
+  });
+}
   </style>
  </head>
  <body>
