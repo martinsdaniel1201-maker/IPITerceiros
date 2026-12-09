@@ -226,7 +226,7 @@ document.onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const{a,v
  if(a=='copy')navigator.clipboard.writeText(`Fechamento ${cur}\n`+sum(view(hist[cur])).map(p=>`\n${p.n}: ${R(p.b-p.d)} líquido\n`+Object.values(p.ops).map(o=>`- ${o.dop}: ${R(o.v)}`).join('\n')).join('\n')).then(()=>b.textContent='Resumo copiado',()=>b.textContent='Não foi possível copiar')};
 document.onchange=e=>{const t=e.target;if(t.id=='f'&&t.files[0])ler(t.files[0]);if(t.id=='c'){cur=t.value;draw()}};
 document.oninput=e=>{if(e.target.id=='q'){q=e.target.value;$('#l').innerHTML=lista()}};
-const SB_URL='COLE_AQUI_A_URL_DO_PROJETO',SB_KEY='COLE_AQUI_A_CHAVE_PUBLISHABLE';
+const SB_URL='https://uqyifgfinuiwwokrwdfs.supabase.co/rest/v1/',SB_KEY='sb_publishable_HHgVM0rjlSuk2D_Dg5NStw_EGYtO_nO';
 let sb=null;
 const adaptador={doc:p=>({
  get:async()=>{const{data,error}=await sb.from('terceiros_docs').select('data').eq('path',p).maybeSingle();if(error)throw error;return{exists:!!data,data:()=>data?.data}},
