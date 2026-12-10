@@ -227,7 +227,12 @@ dialog input { display: block; width: 100%; margin-top: 5px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
- 
+.selo{display:inline-block;flex:none;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:800;white-space:nowrap}
+.selo.erro{background:#c62f3b;color:#fff}.selo.atencao{background:var(--wb);color:var(--w)}.selo.ok{background:var(--g);color:#fff}
+.card.off{opacity:.55}.cond{display:grid;gap:6px;margin-bottom:10px;padding:10px;border-radius:14px;background:var(--bg)}
+dialog select{display:block;width:100%}.r>button{flex:none}
+@media (max-width:799px){nav button.sec{display:none}}
+@media (min-width:1000px){.menu{grid-template-columns:repeat(4,minmax(0,1fr))}}
   </style>
  </head>
  <body>
@@ -271,6 +276,7 @@ dialog input { display: block; width: 100%; margin-top: 5px; }
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="./regras.js"></script>
   <script>
 try{const t=localStorage.getItem('tema');document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch(e){}
 const SEED={regras:{},precos:[],extra:[],cana:[],un:{"2": "hectares", "6": "(frete de cana)", "12": "viagens 12 m³", "51": "horas de D6", "55": "horas de retro", "61": "horas de pá carregadeira", "62": "horas de pá carregadeira", "82": "diárias", "84": "hectares", "95": "hectares", "119": "horas de escavadeira", "128": "horas de patrol", "142": "horas de pá pequena", "150": "viagens", "108": "km de micro-ônibus", "179": "km de van", "164": "mensalidade de van", "165": "mensalidade de micro", "59": "hectares", "87": "hectares", "98": "hectares", "109": "hectares", "113": "hectares", "202": "hectares", "189": "hectares"}};
@@ -290,16 +296,17 @@ function check(d,regras){const out=[],add=(g,x,t)=>out.push({g,p:x.p,eq:x.eq,doc
 const mode={};for(const x of d.rows){const k=x.un+(x.un=='12'?'|'+x.km:'');(mode[k]??={})[x.pr]=(mode[k][x.pr]||0)+1}
 const seen={};
 for(const x of d.rows){const ok=regras[x.eq];
- if(!ok)add('sem',x,'Equipamento sem regra, unidade '+x.un);
- else if(!ok.includes(x.un))add('un',x,'Lançado na unidade '+x.un+'; o esperado é '+ok.join(' ou '));
+ if(!ok)on('x-sem')&&add('sem',x,'Equipamento sem regra, unidade '+x.un);
+ else if(on('x-un')&&!ok.includes(x.un))add('un',x,'Lançado na unidade '+x.un+'; o esperado é '+ok.join(' ou '));
  const k=x.un+(x.un=='12'?'|'+x.km:''),best=Object.entries(mode[k]).sort((a,b)=>b[1]-a[1])[0];
- if(+best[0]!==x.pr&&best[1]>mode[k][x.pr])add('pr',x,'Preço '+x.pr+' diferente do usual '+best[0]);
- if(Math.abs(x.q*x.pr-x.v)>.06)add('pr',x,'Quantidade × preço não fecha com o valor');
+ if(on('x-moda')&&+best[0]!==x.pr&&best[1]>mode[k][x.pr])add('pr',x,'Preço '+x.pr+' diferente do usual '+best[0]);
+ if(on('x-calc')&&Math.abs(x.q*x.pr-x.v)>par('tolCalc',.06))add('pr',x,'Quantidade × preço não fecha com o valor');
  if(x.fim>x.ini)(seen[x.eq]??=[]).push(x)}
 for(const a of Object.values(seen))a.forEach((x,i)=>a.slice(i+1).forEach(y=>{const o=Math.min(x.fim,y.fim)-Math.max(x.ini,y.ini),s=Math.min(x.fim-x.ini,y.fim-y.ini),ig=x.ini==y.ini&&x.fim==y.fim;
- if(ig||(o>0&&(x.ini==y.ini||x.fim==y.fim||o>s/2))){add('dup',x,ig?'Marcador idêntico em dois lançamentos':'Boa parte do marcador foi lançada duas vezes');out.at(-1).par=[x,y]}}));
+ if(on('x-dup')&&(ig||(o>0&&(x.ini==y.ini||x.fim==y.fim||o>s*par('dup',50)/100)))){add('dup',x,ig?'Marcador idêntico em dois lançamentos':'Boa parte do marcador foi lançada duas vezes');out.at(-1).par=[x,y]}}));
 for(const[p,t]of Object.entries(d.tot)){const s=d.rows.filter(x=>x.p==p).reduce((s,x)=>s+x.v,0);
- if(Math.abs(s-t.b)>1)add('leit',{p,eq:'',doc:'',dia:''},`Soma lida ${s.toFixed(2)} difere do total do relatório ${t.b.toFixed(2)}`)}
+ if(on('x-leit')&&Math.abs(s-t.b)>par('tolTot',1))add('leit',{p,eq:'',doc:'',dia:''},`Soma lida ${s.toFixed(2)} difere do total do relatório ${t.b.toFixed(2)}`)}
+for(const g of ativas('extra'))for(const x of d.rows)if(viola(g,{equip:x.eq,unidade:x.un,operacao:x.op,prestador:x.p,preco:x.pr,quantidade:x.q,valor:x.v,km:x.km})){add('regra',x,g.nome);out.at(-1).rid=g.id}
 return out}
 
 const $=s=>document.querySelector(s),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),R=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}),N=v=>v.toLocaleString('pt-BR',{maximumFractionDigits:2}),D2=v=>v.toFixed(2).replace('.',',');
@@ -319,14 +326,14 @@ async function salvar(k){if(!db){msg='Sem conexão com o banco: esta alteração
 async function saveF(c,d){for(const k in cad.ok||{})if(k.startsWith(c+'|'))delete cad.ok[k];save('cad');draw()}
 function sum(d){const o={};for(const x of d.rows){const p=o[x.p]??={b:0,ops:{}};p.b+=x.v;const a=p.ops[x.dop+'|'+x.un]??={v:0,q:0,dop:x.dop,un:x.un};a.v+=x.v;a.q+=x.q}
  return Object.entries(o).map(([n,p])=>({n,...p,d:d.tot[n]?.d||0})).sort((a,b)=>b.b-a.b)}
-const norm=s=>String(s).normalize('NFD').replace(/[^a-z0-9]/gi,'').toLowerCase(),chave=(d,x)=>[d.comp||'SEM-DATA',x.g,x.par?x.par.map(r=>r.doc).join('/'):x.doc+'/'+x.eq+'/'+x.un].join('|');
+const norm=s=>String(s).normalize('NFD').replace(/[^a-z0-9]/gi,'').toLowerCase(),chave=(d,x)=>[d.comp||'SEM-DATA',x.g+(x.rid||''),x.par?x.par.map(r=>r.doc).join('/'):x.doc+'/'+x.eq+'/'+x.un].join('|');
 function issues(d,todas){if(!todas)return issues(d,1).filter(x=>!cad.ok?.[chave(d,x)]);const f=fora(d),off=new Set(d.rows.filter(x=>f.includes(x.op)).map(x=>x.doc));return check(d,regras).filter(x=>!off.has(x.doc))}
 const row=(a,b,c='')=>`<div class="r"><span>${a}<small>${b}</small></span>${c}</div>`,btn=(a,t,v='',c='')=>`<button class="${c}" data-a="${a}" data-v="${E(v)}">${t}</button>`;
 const kpi=a=>`<div class="k">${a.map(([t,v])=>`<div class="card"><small>${t}</small><b>${v}</b></div>`).join('')}</div>`;
 function groups(list,key){const o={};list.forEach((x,i)=>{if(JSON.stringify(x).toLowerCase().includes(q.toLowerCase()))(o[x[key]]??=[]).push([x,i])});return Object.entries(o).sort()}
 function lista(){return tab=='Extra frete'?groups(cad.extra,'p').map(([n,l])=>`<details ${q?'open':''}><summary>${E(n)}<small>${l.length} equip.</small></summary><div class="row" style="margin:12px 0">${btn('ren','Editar nome da empresa','extra|'+n)}${btn('add','+ Equipamento','extra|'+n,'p')}${expBtns('extra',n)}</div>${l.map(([x,i])=>row(`${E(x.frota)} ${E(x.desc)}`,`${E(x.obs)}<br>Unidade: ${E((regras[x.frota]||[]).join(', ')||'sem regra')}`,btn('extra','Editar',i))).join('')}</details>`).join('')
  :groups(cad.cana,'e').map(([n,l])=>`<details ${q?'open':''}><summary><span style="min-width:0;overflow:hidden;text-overflow:ellipsis">${E(n)}</span><small>${l.length} veíc.</small></summary><div class="row" style="margin:12px 0">${btn('ren','Editar nome da empresa','cana|'+n)}${btn('add','+ Caminhão','cana|'+n,'p')}${expBtns('cana',n)}</div>${l.map(([x,i])=>row(`${E(x.frota)} · ${E(x.placa)}`,`${E(x.tipo)}, ${E(x.veic)}<br>${E(x.prop)}`,btn('cana','Editar',i))).join('')}</details>`).join('')}
-const IC={'Início':'M3 11l9-8 9 8v10h-6v-6H9v6H3z','Fechamento':'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6','Conferir':'M9 12l2 2 4-5M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z','Extra frete':'M2 16h20M4 16v-5h7l2-6h4v11M6 19a2 2 0 100-.1M18 19a2 2 0 100-.1','Canavieiros':'M2 6h12v11H2zM14 10h4l4 4v3h-8M6 19a2 2 0 100-.1M17 19a2 2 0 100-.1','Preços':'M12 2v20M17 6H9.5a3 3 0 000 6h5a3 3 0 010 6H6'};
+const IC={'Início':'M3 11l9-8 9 8v10h-6v-6H9v6H3z','Fechamento':'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6','Conferir':'M9 12l2 2 4-5M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z','Extra frete':'M2 16h20M4 16v-5h7l2-6h4v11M6 19a2 2 0 100-.1M18 19a2 2 0 100-.1','Canavieiros':'M2 6h12v11H2zM14 10h4l4 4v3h-8M6 19a2 2 0 100-.1M17 19a2 2 0 100-.1','O.S.':'M9 3h6v3H9zM6 5H4v16h16V5h-2M8 13l3 3 5-6','Regras':'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M16 4v4M10 10v4M18 16v4','Preços':'M12 2v20M17 6H9.5a3 3 0 000 6h5a3 3 0 010 6H6'};
 const fora=d=>(cad.fora??'1088, 1097').split(/\D+/);
 function view(d){const f=fora(d),rows=d.rows.filter(x=>!f.includes(x.op)),tem=new Set(rows.map(x=>x.p));return{...d,rows,tot:Object.fromEntries(Object.entries(d.tot).filter(([p])=>tem.has(p)))}}
 const ini=n=>E(n.replace(/^[\d.]+ /,'').split(' ').slice(0,2).map(w=>w[0]).join(''));
@@ -341,13 +348,16 @@ function menu(){const ex=cad.extra.length,ca=cad.cana.length,nv=Object.values(vi
   ['Extra frete','','Extra frete',IC['Extra frete'],ex+' equipamentos cadastrados'],
   ['Canavieiros','cad','Canavieiros',IC['Canavieiros'],ca+' caminhões cadastrados'],
   ['Canavieiros','via','Viagens por frente',ICM.v,nv?N(nv)+' lançamentos de viagens':'Caminhões em cada frente'],
+  ['O.S.','','Conferir O.S.',IC['O.S.'],'Bloco, estágio, grupo e operação'],
+  ['Regras','','Regras',IC['Regras'],'Veja e edite o que o app confere'],
   ['Preços','','Preços',IC['Preços'],'Tabela CTT, safra '+E(cad.safra)]];
  return `<div class="hero">Terceiros Ipiranga, safra ${E(cad.safra)}<strong>O que você quer fazer?</strong><div><span>Extra frete<b>${ex} equip.</b></span><span>Canavieiros<b>${ca} veículos</b></span><span>Faixas de preço<b>${precos.length}</b></span></div></div><div class="menu">`+it.map(([t,s,n,ic,ds])=>`<button class="mi" data-a="go" data-v="${t}|${s}"><i><svg viewBox="0 0 24 24"><path d="${ic}"/></svg></i><b>${n}</b><small>${ds}</small></button>`).join('')+'</div>'}
 function draw(){
- $('#nav').innerHTML=Object.keys(IC).map(t=>btn('tab',`<svg viewBox="0 0 24 24"><path d="${IC[t]}"/></svg>${t}`,t,t==tab?'on':'')).join('');
+ $('#nav').innerHTML=Object.keys(IC).map(t=>btn('tab',`<svg viewBox="0 0 24 24"><path d="${IC[t]}"/></svg>${t}`,t,(t==tab?'on':'')+(['Extra frete','Canavieiros','Preços'].includes(t)?' sec':''))).join('');
  if(!pronto){$('#app').innerHTML='<h2>Carregando...</h2>';return}
  let h=`<h2>${tab=='Conferir'?'Conferência':tab}</h2>`+(msg?`<div class="card w">${E(msg)}</div>`:'');
  if(tab=='Início'){$('#app').innerHTML=h+menu();return}
+ if(tab=='O.S.'||tab=='Regras'){$('#app').innerHTML=h+(tab=='Regras'?viewRegras():viewOS());return}
  const fech=tab=='Fechamento'||tab=='Conferir',seg=`<div class="row">${btn('modo','Extra frete','extra',modo=='extra'?'p':'')}${btn('modo','Fretistas','frete',modo=='frete'?'p':'')}</div>`;
  if(fech&&modo=='frete'){$('#app').innerHTML=h+seg+freteView();return}
  const d=hist[cur],cs=Object.keys(hist).sort((a,b)=>ord(b)-ord(a)),sel=seg+`<div class="row"><label class="up">Enviar PDF<input id="f" type="file" accept="application/pdf" hidden></label>${cs.length?`<select id="c">${cs.map(c=>`<option ${c==cur?'selected':''}>${E(c)}</option>`).join('')}</select>${btn('rm','Remover PDF',cur,'w')}`:''}</div>`;
@@ -357,7 +367,7 @@ function draw(){
    h+=`<div class="hero">Líquido a pagar<strong>${R(B-Ds)}</strong>${periodo(cur)}<div><span>Serviços<b>${R(B)}</b></span><span>Descontos<b>${R(Ds)}</b></span></div></div>${n?`<button class="alert" data-a="tab" data-v="Conferir"><b>${n} ponto(s) para conferir</b><b>Ver</b></button>`:''}<h3>${s.length} prestadores</h3>`+s.map(p=>`<details><summary><i>${ini(p.n)}</i><span class="nm">${E(p.n)}<div class="bar" style="width:${p.b/s[0].b*100}%"></div></span><b>${R(p.b-p.d)}</b></summary>${Object.values(p.ops).sort((a,b)=>b.v-a.v).map(o=>row(E(o.dop),`${N(o.q)} ${E(un(o.un))}`,`<b>${R(o.v)}</b>`)).join('')}${row('<b>Total dos serviços</b>','',`<b>${R(p.b)}</b>`)}${p.d?descontos(d,p.n)+row('<b>Total dos descontos</b>','',`<b class="w">- ${R(p.d)}</b>`):''}<div class="row" style="margin:10px 0 0">${btn('xe','Exportar PDF',s.findIndex(y=>y.n==p.n)+'|pdf','p')}${btn('xe','Imagem',s.findIndex(y=>y.n==p.n)+'|png')}</div></details>`).join('')+`<div class="row">${btn('copy','Copiar resumo')}</div>`}}
  else if(tab=='Conferir'){h+=sel;
   if(d){const is=issues(d),feitos=issues(d,1).filter(x=>cad.ok?.[chave(d,x)]),feito=x=>btn('fix','Marcar como corrigido',chave(d,x)),dup=is.filter(x=>x.g=='dup');h+=`<h3>Marcador repetido (${dup.length})</h3>`+(dup.map(x=>`<div class="card"><b>Equip. ${E(x.eq)}</b><small>${E(x.p)}</small><div class="w">${E(x.t)}</div><div class="par">${x.par.map(doc).join('')}</div><div class="row" style="margin:10px 0 0">${feito(x)}</div></div>`).join('')||'<div class="card">Nenhum marcador repetido.</div>');
-   h+='<h3>Outras verificações</h3>'+Object.entries({un:'Unidade errada',pr:'Preço ou cálculo',leit:'Leitura do PDF',sem:'Sem regra cadastrada'}).map(([g,t])=>{let l=is.filter(x=>x.g==g);if(g=='sem')l=[...new Map(l.map(x=>[x.eq+x.un,x])).values()];
+   h+='<h3>Outras verificações</h3>'+Object.entries({un:'Unidade errada',pr:'Preço ou cálculo',leit:'Leitura do PDF',sem:'Sem regra cadastrada',regra:'Suas regras'}).map(([g,t])=>{let l=is.filter(x=>x.g==g);if(g=='sem')l=[...new Map(l.map(x=>[x.eq+x.un,x])).values()];
     return`<details ${l.length?'open':''}><summary>${t}<b class="${l.length?'w':''}">${l.length||'Tudo certo'}</b></summary>${l.map(x=>row(`${x.doc?'Doc. '+E(x.doc):E(x.p)}`,`Equip. ${E(x.eq)}, dia ${E(x.dia)}<br>${E(x.p)}<br>${E(x.t)}`,g=='sem'?btn('ok','Aceitar',x.eq+'|'+x.un):`<span>${g=='un'?btn('ok','Aceitar',x.eq+'|'+x.un):''} ${btn('fix','Corrigido',chave(d,x))}</span>`)).join('')}</details>`}).join('')+(feitos.length?`<details><summary>Corrigidos<b>${feitos.length}</b></summary>${feitos.map(x=>row('Doc. '+E(x.par?x.par.map(r=>r.doc).join(' e '):x.doc),'Equip. '+E(x.eq),btn('undo','Desfazer',chave(d,x)))).join('')}</details>`:'')}
   else h+=vazio('Nada para conferir ainda','Marcador repetido, unidade errada e preço fora do usual aparecem aqui assim que você enviar o PDF.','Envie o PDF do GAtec')}
  else if(tab=='Preços')h+=`<div class="row">${btn('safra',`Safra ${E(cad.safra)}, vigência ${E(cad.vig)}`)}${btn('preco','Nova faixa','','p')}${btn('reaj','Reajustar %')}</div><div class="card x"><table><thead><tr><th>Distância (km)</th><th>Frete</th><th>CCT mecânico</th></tr></thead><tbody>${precos.map((l,i)=>`<tr data-a="preco" data-v="${i}"><td>${E(l.km)}</td><td>${D2(l.f)}</td><td>${D2(l.c)}</td></tr>`).join('')}</tbody></table><small>R$ por tonelada. Toque numa linha para editar.</small></div><div class="card"><h3>Exportar com a logo</h3><div class="row"><select id="ex"><option value="f">Somente frete</option><option value="c">Somente CCT</option><option value="fc">Frete e CCT</option></select>${btn('png','Imagem (WhatsApp)','','p')}${btn('pdf','PDF')}</div></div>`;
@@ -405,15 +415,16 @@ return r}
 const faixa=km=>[...precos].map(l=>({...l,de:num(l.km.split('a')[0])})).sort((a,b)=>a.de-b.de).filter(l=>l.de<=km).pop();
 const soma=(a,k)=>a.reduce((s,x)=>s+x[k],0);
 function resumo(d){return Object.entries(d.p).map(([n,p])=>{const b=soma(p.rows,'v'),de=soma(p.desc,'v'),eq={};for(const x of p.rows){const e=eq[x.eq]??={q:0,v:0};e.q+=x.q;e.v+=x.v}return{n,p,b,de,t:soma(p.rows,'q'),eq,falha:Math.abs(b-p.total)>1}}).sort((a,b)=>b.b-a.b)}
-function errados(d){const o={};for(const[n,p]of Object.entries(d.p))for(const x of p.rows){const f=faixa(x.km);if(f&&x.km<=num(f.km.split('a').pop())+.09&&Math.abs(f.f-x.pr)<.006)continue;const k=['F',d.comp,x.eq,x.fz,x.km].join('|');o[k]={k,n,x,f}}return Object.values(o)}
+function errados(d){const o={};for(const[n,p]of Object.entries(d.p))for(const x of p.rows)for(const g of ativas('frete'))if(viola(g,{frota:x.eq,prestador:n,fazenda:x.fz.split(' ')[0],km:x.km,toneladas:x.q,preco:x.pr,valor:x.v})){const k=['F',d.comp,g.id,x.eq,x.fz,x.km,x.pr].join('|');o[k]={k,n,x,regra:g.nome}}
+ if(on('f-preco'))for(const[n,p]of Object.entries(d.p))for(const x of p.rows){const f=faixa(x.km);if(f&&x.km<=num(f.km.split('a').pop())+.09&&Math.abs(f.f-x.pr)<par('tolFrete',.006))continue;const k=['F',d.comp,x.eq,x.fz,x.km].join('|');o[k]={k,n,x,f}}return Object.values(o)}
 const placa=f=>cad.cana.find(y=>y.frota==f)?.placa||'';
 function freteView(){const d=fre[curF],cs=Object.keys(fre).sort((a,b)=>ord(b)-ord(a));
  let h=`<div class="row"><label class="up">Enviar PDF<input id="f" type="file" accept="application/pdf" hidden></label>${cs.length?`<select id="cf">${cs.map(c=>`<option ${c==curF?'selected':''}>${E(c)}</option>`).join('')}</select>${btn('rmF','Remover PDF',curF,'w')}`:''}</div>`;
  if(!d)return h+(tab=='Conferir'?vazio('Nada para conferir ainda','O app confere se o preço pago bate com a distância (km) assim que você enviar o PDF.','Envie o PDF dos fretistas'):vazio('Comece aqui','O valor a pagar e a conferência de preço por distância saem na hora.','Envie o PDF de fechamento dos fretistas'));
  const s=resumo(d),er=errados(d),pend=er.filter(e=>!cad.ok?.[e.k]);
- if(tab=='Conferir')return h+`<h3>Preço x distância (${pend.length})</h3>`+(pend.map(e=>`<div class="card"><b>Frota ${E(e.x.eq)} ${E(placa(e.x.eq))}</b><small>${E(e.n)}<br>Fazenda ${E(e.x.fz)}, ${N(e.x.km)} km</small><div class="w">Pago ${D2(e.x.pr)}/t. Tabela: ${e.f?D2(e.f.f):'sem faixa'}</div>${btn('fix','Marcar como corrigido',e.k)}</div>`).join('')||'<div class="card">Todos os preços batem com a distância.</div>')+(er.length>pend.length?`<details><summary>Corrigidos<b>${er.length-pend.length}</b></summary>${er.filter(e=>cad.ok?.[e.k]).map(e=>row('Frota '+E(e.x.eq),E(e.x.fz),btn('undo','Desfazer',e.k))).join('')}</details>`:'');
+ if(tab=='Conferir')return h+`<h3>Pontos para conferir (${pend.length})</h3>`+(pend.map(e=>`<div class="card"><b>Frota ${E(e.x.eq)} ${E(placa(e.x.eq))}</b><small>${E(e.n)}<br>Fazenda ${E(e.x.fz)}, ${N(e.x.km)} km</small><div class="w">${e.regra?E(e.regra):`Pago ${D2(e.x.pr)}/t. Tabela: ${e.f?D2(e.f.f):'sem faixa'}`}</div>${btn('fix','Marcar como corrigido',e.k)}</div>`).join('')||'<div class="card">Todos os preços batem com a distância.</div>')+(er.length>pend.length?`<details><summary>Corrigidos<b>${er.length-pend.length}</b></summary>${er.filter(e=>cad.ok?.[e.k]).map(e=>row('Frota '+E(e.x.eq),E(e.x.fz),btn('undo','Desfazer',e.k))).join('')}</details>`:'');
  const B=soma(s,'b'),De=soma(s,'de');
- return h+`<div class="hero">Líquido a pagar aos fretistas<strong>${R(B-De)}</strong>${E(d.per)}<div><span>Toneladas<b>${N(soma(s,'t'))}</b></span><span>Descontos<b>${R(De)}</b></span></div></div>${pend.length?`<button class="alert" data-a="tab" data-v="Conferir"><b>${pend.length} preço(s) fora da tabela</b><b>Ver</b></button>`:''}<div class="row" style="margin-top:12px">${btn('xg','Exportar geral (PDF)','pdf','p')}${btn('xg','Imagem','png')}</div>`+s.map((p,i)=>`<details><summary><i>${ini(p.n)}</i><span class="nm">${E(p.n)}<small>${N(p.t)} t</small></span><b>${R(p.b-p.de)}</b></summary>${p.falha?'<div class="w">A soma lida não bate com o PDF. Confira este prestador.</div>':''}${Object.entries(p.eq).map(([f,e])=>row(`Frota ${E(f)} ${E(placa(f))}`,`${N(e.q)} t`,`<b>${R(e.v)}</b>`)).join('')}${row('<b>Total do frete</b>',`Média ${R(p.b/p.t)} por tonelada`,`<b>${R(p.b)}</b>`)}${p.p.desc.map(x=>row(E(x.t.replace('DEBITOS SEM NF - ','')),'',`<b class="w">- ${R(x.v)}</b>`)).join('')}<div class="row" style="margin:10px 0 0">${btn('xp','Exportar PDF',i+'|pdf','p')}${btn('xp','Imagem',i+'|png')}</div></details>`).join('')}
+ return h+`<div class="hero">Líquido a pagar aos fretistas<strong>${R(B-De)}</strong>${E(d.per)}<div><span>Toneladas<b>${N(soma(s,'t'))}</b></span><span>Descontos<b>${R(De)}</b></span></div></div>${pend.length?`<button class="alert" data-a="tab" data-v="Conferir"><b>${pend.length} ponto(s) para conferir</b><b>Ver</b></button>`:''}<div class="row" style="margin-top:12px">${btn('xg','Exportar geral (PDF)','pdf','p')}${btn('xg','Imagem','png')}</div>`+s.map((p,i)=>`<details><summary><i>${ini(p.n)}</i><span class="nm">${E(p.n)}<small>${N(p.t)} t</small></span><b>${R(p.b-p.de)}</b></summary>${p.falha?'<div class="w">A soma lida não bate com o PDF. Confira este prestador.</div>':''}${Object.entries(p.eq).map(([f,e])=>row(`Frota ${E(f)} ${E(placa(f))}`,`${N(e.q)} t`,`<b>${R(e.v)}</b>`)).join('')}${row('<b>Total do frete</b>',`Média ${R(p.b/p.t)} por tonelada`,`<b>${R(p.b)}</b>`)}${p.p.desc.map(x=>row(E(x.t.replace('DEBITOS SEM NF - ','')),'',`<b class="w">- ${R(x.v)}</b>`)).join('')}<div class="row" style="margin:10px 0 0">${btn('xp','Exportar PDF',i+'|pdf','p')}${btn('xp','Imagem',i+'|png')}</div></details>`).join('')}
 async function folha(tipo,nome,titulo,sub,linhas){const img=$('.logo'),W=1100,H=250+linhas.length*46,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d'),T=(s,a,b,f,c,al='left',mx)=>{x.font=f+' sans-serif';x.fillStyle=c;x.textAlign=al;x.fillText(s,a,b,mx)};
  x.fillStyle='#fff';x.fillRect(0,0,W,H);x.drawImage(img,40,30,200,200*img.naturalHeight/img.naturalWidth);T(titulo,1060,90,'bold 32px','#273d77','right',780);T(sub,1060,128,'21px','#67728c','right');x.fillStyle='#24ad5f';x.fillRect(40,180,1020,5);
  linhas.forEach((l,i)=>{const y=186+i*46,head=i==0,fim=l.total;x.fillStyle=head?'#273d77':fim?'#dde4f5':i%2?'#fff':'#f1f3f9';x.fillRect(40,y,1020,46);const n=l.c.length,w1=n>3?380:1020/n,w=(1020-w1)/(n-1);
@@ -512,7 +523,7 @@ draw();
  const[ex,ca,pr,rg,cf]=await Promise.all([sb.from('terceiros_extra_frotas').select('prestador,frota,equipamento,obs').order('pos').order('id'),sb.from('terceiros_frete_frotas').select('empresa,proprietario,frota,placa,tipo,modelo').order('pos').order('id'),sb.from('terceiros_precos').select('km,frete,cct').order('pos').order('id'),sb.from('terceiros_regras_unidade').select('frota,unidades'),sb.from('terceiros_config').select('chave,valor')]);
  for(const r of[ex,ca,pr,rg,cf])if(r.error)throw r.error;
  cad.extra=ex.data.map(x=>({p:x.prestador,frota:x.frota,desc:x.equipamento,obs:x.obs}));cad.cana=ca.data.map(x=>({e:x.empresa,prop:x.proprietario,frota:x.frota,placa:x.placa,tipo:x.tipo,veic:x.modelo}));
- precos=pr.data.map(x=>({km:x.km,f:+x.frete,c:+x.cct}));regras=Object.fromEntries(rg.data.map(x=>[x.frota,x.unidades]));for(const x of cf.data)cad[x.chave]=x.valor;
+ precos=pr.data.map(x=>({km:x.km,f:+x.frete,c:+x.cct}));regras=Object.fromEntries(rg.data.map(x=>[x.frota,x.unidades]));for(const x of cf.data)if(x.chave=='arvore')arv=x.valor;else cad[x.chave]=x.valor;
  for(const r of await viagensDB())(via[compDia(dia(r.dia))]??=[]).push(viaArr(r));
  {const{extra,cana,...cfg}=cad;snap.extra=JSON.stringify(extra);snap.cana=JSON.stringify(cana);snap.cfg=JSON.stringify(cfg)}
  cur=cur||Object.keys(hist).sort((a,b)=>ord(b)-ord(a))[0]||'';pronto=true;draw()}catch(e){msg='Não foi possível carregar os dados salvos.';db=null;pronto=true;draw()}})();

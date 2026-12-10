@@ -1,8 +1,9 @@
 // sw.js - Ipiranga Terceiros PWA
-const CACHE_NAME = 'ipiranga-terceiros-v1.1.0';
+const CACHE_NAME = 'ipiranga-terceiros-v1.2.0';
 const ASSETS = [
   './',
   './index.html',
+  './regras.js',
   './manifest.json',
   './icons/favicon.ico',
   './icons/icon-192x192.png',
