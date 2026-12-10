@@ -42,18 +42,18 @@ const frase=(area,g)=>{if(g.tipo=='nota')return'Conferência manual';const t=(l,
 // leitura do PDF da O.S. pelas posições das colunas
 async function paginas(file){const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise,L=[];
  for(let n=1;n<=pdf.numPages;n++){const it=(await(await pdf.getPage(n)).getTextContent()).items.filter(i=>i.str.trim()).map(i=>({s:i.str.trim(),x:i.transform[4],y:i.transform[5]})).sort((a,b)=>b.y-a.y);let g=[];
-  const fl=()=>{if(g.length)L.push(g.sort((a,b)=>a.x-b.x));g=[]};for(const i of it){if(g.length&&Math.abs(g[0].y-i.y)>2.5)fl();g.push(i)}fl()}return L}
+  const fl=()=>{if(g.length)L.push(Object.assign(g.sort((a,b)=>a.x-b.x),{pg:n}));g=[]};for(const i of it){if(g.length&&Math.abs(g[0].y-i.y)>2.5)fl();g.push(i)}fl()}return L}
 function parseOS(L){const out={};let o=null,col=null,grupo='',op=null,m;
  for(const it of L){const l=it.map(i=>i.s).join(' ');
-  if(m=l.match(/Ordem de servi[çc]o\s*-\s*(\d+)/i)){o=out[m[1]]??={n:m[1],talhoes:[],ops:[]};col=null;continue}if(!o)continue;
+  if(m=l.match(/Ordem de servi[çc]o\s*-\s*(\d+)/i)){if(o?.n!==m[1]){col=null;grupo='';op=null}o=out[m[1]]??={n:m[1],talhoes:[],ops:[],visto:{},folhas:new Set()};continue}if(!o)continue;o.folhas.add(it.pg);
   const pega=(k,re)=>{const z=l.match(re);if(z)o[k]=z[1].trim()};
   pega('abertura',/Abertura:\s*([\d/]+)/);pega('empresa',/Empresa:\s*(.+?)\s+Área Total/);pega('areaTotal',/Área Total:\s*([\d.]+,\d+)/);pega('status',/Status:\s*(.+)$/);pega('frente',/Frente:\s*(.+?)\s+Tipo OS/);pega('tipo',/Tipo OS:\s*(.+)$/);pega('processo',/^Processo:\s*(\d+)/);pega('subprocesso',/SubProcesso:\s*(\d+)/);pega('subNome',/SubProcesso:\s*\d+\s+(.+)$/);
   if(/^Setor .*Talhao/.test(l)){const x=re=>it.find(i=>re.test(i.s))?.x;col=[x(/^Fazenda/)-5,x(/^Propriet/)-5,x(/^Bloco/)-5,x(/^Talhao/)-5,x(/^Estag/)-3,x(/^Perc/)-3,x(/^Área/)-6];continue}
   if(/^Total|^Grupo:/.test(l))col=null;
   if(col){const c=Array.from({length:8},()=>[]);for(const i of it)c[col.filter(x=>i.x>=x).length].push(i.s);const[,faz,,bl,tl,es,,ar]=c.map(a=>a.join(' '));
-   if(/\d,\d\d$/.test(ar)&&es)o.talhoes.push({fazenda:faz.split(' ')[0],fzNome:faz,bloco:bl.split(' ')[0],blNome:bl,talhao:tl,estagio:es,area:num(ar)});continue}
+   if(/\d,\d\d$/.test(ar)&&es&&tl){const k=[faz,bl,tl,es,ar].join('|');if((o.visto[k]??=it.pg)===it.pg)o.talhoes.push({fazenda:faz.split(' ')[0],fzNome:faz,bloco:bl.split(' ')[0],blNome:bl,talhao:tl,estagio:es,area:num(ar)});continue}}
   if(m=l.match(/^Grupo:\s*(\d+)/)){grupo=m[1];continue}
-  if((m=it[0].s.match(/^(\d+)-(.+)/))){if(it.some(i=>/^[\d.]+,\d{3}$/.test(i.s)))op?.material.push(m[1]);else if(m[1].length==4){op={operacao:m[1],nome:m[2],grupo,material:[]};o.ops.push(op)}}}
+  if((m=it[0].s.match(/^(\d+)-(.+)/))){if(it.some(i=>/^[\d.]+,\d{3}$/.test(i.s)))op?.material.push(m[1]);else if(m[1].length==4){op=o.ops.find(p=>p.operacao==m[1]&&p.grupo==grupo);if(!op){op={operacao:m[1],nome:m[2],grupo,material:[]};o.ops.push(op)}}}}
  return Object.values(out)}
 
 function analisa(o){const P=new Map(),aplic=new Set();
@@ -71,7 +71,7 @@ const selo=n=>`<span class="selo ${n}">${{erro:'Erro',atencao:'Atenção',ok:'Tu
 function viewOS(){const A=Object.values(osLista).map(analisa).sort((a,b)=>'erro atencao ok'.indexOf(a.nivel)-'erro atencao ok'.indexOf(b.nivel)),q=n=>A.filter(a=>a.nivel==n).length,notas=motor().filter(g=>g.tipo=='nota'&&g.ativo&&g.area=='os');
  let h=`<div class="row"><label class="up">Enviar PDF de O.S.<input id="fos" type="file" accept="application/pdf" multiple hidden></label>${A.length?btn('os-copiar','Copiar pendências')+btn('os-limpar','Limpar','','w'):''}</div>`+(arv?'':`<button class="alert" data-a="rg-ir" data-v="arvore"><b>Importe a árvore de processos para conferir as operações</b><b>Importar</b></button>`);
  if(!A.length)return h+vazio('Comece aqui','Bloco, estágio, grupo e operação são conferidos na hora.','Envie uma ou várias O.S.');
- return h+`<div class="hero">O.S. analisadas<strong>${A.length}</strong><div><span>Com erro<b>${q('erro')}</b></span><span>Atenção<b>${q('atencao')}</b></span><span>Tudo certo<b>${q('ok')}</b></span></div></div>`+A.map(({o,todos,pend,aplic,nivel})=>`<details ${A.length==1?'open':''}><summary><span class="nm">O.S. ${E(o.n)}<small>${E(o.subNome)} · ${E(o.frente)} · ${E(o.areaTotal)} ha</small></span>${selo(nivel)}</summary>
+ return h+`<div class="hero">O.S. analisadas<strong>${A.length}</strong><div><span>Com erro<b>${q('erro')}</b></span><span>Atenção<b>${q('atencao')}</b></span><span>Tudo certo<b>${q('ok')}</b></span></div></div>`+A.map(({o,todos,pend,aplic,nivel})=>`<details ${A.length==1?'open':''}><summary><span class="nm">O.S. ${E(o.n)}<small>${E(o.subNome)} · ${E(o.frente)} · ${E(o.areaTotal)} ha${o.folhas.size>1?' · '+o.folhas.size+' folhas':''}</small></span>${selo(nivel)}</summary>
  ${pend.map(p=>row(`${selo(p.nivel)} ${E(p.titulo)}`,E(p.texto)+(p.onde.size?'<br>'+E([...p.onde].join(', ')):''),btn('fix','Aceitar',p.k))).join('')}
  ${todos.filter(p=>cad.ok?.[p.k]).map(p=>row('Aceito: '+E(p.titulo),E(p.texto),btn('undo','Desfazer',p.k))).join('')}
  ${o.ops.map(p=>row(E(p.operacao+' '+p.nome),'Grupo '+E(p.grupo))).join('')}

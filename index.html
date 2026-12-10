@@ -232,6 +232,8 @@ dialog input { display: block; width: 100%; margin-top: 5px; }
 .card.off{opacity:.55}.cond{display:grid;gap:6px;margin-bottom:10px;padding:10px;border-radius:14px;background:var(--bg)}
 dialog select{display:block;width:100%}.r>button{flex:none}
 @media (max-width:799px){nav button.sec{display:none}}
+body.leitura :is(button,label):is([data-a=fix],[data-a=undo],[data-a=ok],[data-a=add],[data-a=ren],[data-a=extra],[data-a=cana],[data-a=preco],[data-a=reaj],[data-a=safra],[data-a=ve],[data-a=vdel],[data-a^=rg-edit],[data-a=rg-liga],[data-a=rg-auto],[data-a=rg-par],[data-a=rg-fora],[data-a=rg-ir]),body.leitura label:has(#fv),body.leitura label:has(#farv){display:none}
+body.leitura #app>h2::after{content:'Somente consulta';display:inline-block;margin-left:10px;padding:2px 10px;border:1px solid var(--l);border-radius:20px;color:var(--m);font-size:11px;letter-spacing:0;vertical-align:middle}
 @media (min-width:1000px){.menu{grid-template-columns:repeat(4,minmax(0,1fr))}}
   </style>
  </head>
@@ -277,6 +279,7 @@ dialog select{display:block;width:100%}.r>button{flex:none}
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="./regras.js"></script>
+  <script src="./usuarios.js"></script>
   <script>
 try{const t=localStorage.getItem('tema');document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch(e){}
 const SEED={regras:{},precos:[],extra:[],cana:[],un:{"2": "hectares", "6": "(frete de cana)", "12": "viagens 12 m³", "51": "horas de D6", "55": "horas de retro", "61": "horas de pá carregadeira", "62": "horas de pá carregadeira", "82": "diárias", "84": "hectares", "95": "hectares", "119": "horas de escavadeira", "128": "horas de patrol", "142": "horas de pá pequena", "150": "viagens", "108": "km de micro-ônibus", "179": "km de van", "164": "mensalidade de van", "165": "mensalidade de micro", "59": "hectares", "87": "hectares", "98": "hectares", "109": "hectares", "113": "hectares", "202": "hectares", "189": "hectares"}};
@@ -315,7 +318,7 @@ let db=null,hist={},regras=SEED.regras,precos=SEED.precos,cad={extra:SEED.extra,
 let pronto=false,conectar=async()=>window.claude?.use('db');
 const rpc=async(n,a)=>{const{error}=await sb.rpc(n,a);if(error)throw error},snap={};let fila=Promise.resolve();
 function save(k){return fila=fila.then(()=>salvar(k))}
-async function salvar(k){if(!db){msg='Sem conexão com o banco: esta alteração NÃO foi salva.';draw();return}
+async function salvar(k){if(!eu.master)return;if(!db){msg='Sem conexão com o banco: esta alteração NÃO foi salva.';draw();return}
  try{if(k=='regras')await rpc('terceiros_salvar_regras',{dados:Object.entries(regras).map(([frota,unidades])=>({frota,unidades}))});
   else if(k=='precos')await rpc('terceiros_salvar_precos',{dados:precos});
   else{const{extra,cana,...cfg}=cad,e=JSON.stringify(extra),c=JSON.stringify(cana),g=JSON.stringify(cfg);
@@ -333,7 +336,7 @@ const kpi=a=>`<div class="k">${a.map(([t,v])=>`<div class="card"><small>${t}</sm
 function groups(list,key){const o={};list.forEach((x,i)=>{if(JSON.stringify(x).toLowerCase().includes(q.toLowerCase()))(o[x[key]]??=[]).push([x,i])});return Object.entries(o).sort()}
 function lista(){return tab=='Extra frete'?groups(cad.extra,'p').map(([n,l])=>`<details ${q?'open':''}><summary>${E(n)}<small>${l.length} equip.</small></summary><div class="row" style="margin:12px 0">${btn('ren','Editar nome da empresa','extra|'+n)}${btn('add','+ Equipamento','extra|'+n,'p')}${expBtns('extra',n)}</div>${l.map(([x,i])=>row(`${E(x.frota)} ${E(x.desc)}`,`${E(x.obs)}<br>Unidade: ${E((regras[x.frota]||[]).join(', ')||'sem regra')}`,btn('extra','Editar',i))).join('')}</details>`).join('')
  :groups(cad.cana,'e').map(([n,l])=>`<details ${q?'open':''}><summary><span style="min-width:0;overflow:hidden;text-overflow:ellipsis">${E(n)}</span><small>${l.length} veíc.</small></summary><div class="row" style="margin:12px 0">${btn('ren','Editar nome da empresa','cana|'+n)}${btn('add','+ Caminhão','cana|'+n,'p')}${expBtns('cana',n)}</div>${l.map(([x,i])=>row(`${E(x.frota)} · ${E(x.placa)}`,`${E(x.tipo)}, ${E(x.veic)}<br>${E(x.prop)}`,btn('cana','Editar',i))).join('')}</details>`).join('')}
-const IC={'Início':'M3 11l9-8 9 8v10h-6v-6H9v6H3z','Fechamento':'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6','Conferir':'M9 12l2 2 4-5M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z','Extra frete':'M2 16h20M4 16v-5h7l2-6h4v11M6 19a2 2 0 100-.1M18 19a2 2 0 100-.1','Canavieiros':'M2 6h12v11H2zM14 10h4l4 4v3h-8M6 19a2 2 0 100-.1M17 19a2 2 0 100-.1','O.S.':'M9 3h6v3H9zM6 5H4v16h16V5h-2M8 13l3 3 5-6','Regras':'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M16 4v4M10 10v4M18 16v4','Preços':'M12 2v20M17 6H9.5a3 3 0 000 6h5a3 3 0 010 6H6'};
+const IC={'Início':'M3 11l9-8 9 8v10h-6v-6H9v6H3z','Fechamento':'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6','Conferir':'M9 12l2 2 4-5M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z','Extra frete':'M2 16h20M4 16v-5h7l2-6h4v11M6 19a2 2 0 100-.1M18 19a2 2 0 100-.1','Canavieiros':'M2 6h12v11H2zM14 10h4l4 4v3h-8M6 19a2 2 0 100-.1M17 19a2 2 0 100-.1','O.S.':'M9 3h6v3H9zM6 5H4v16h16V5h-2M8 13l3 3 5-6','Regras':'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M16 4v4M10 10v4M18 16v4','Usuários':'M9 11a4 4 0 100-8 4 4 0 000 8zM2 21v-2a5 5 0 015-5h4a5 5 0 015 5v2M19 8v6M16 11h6','Preços':'M12 2v20M17 6H9.5a3 3 0 000 6h5a3 3 0 010 6H6'};
 const fora=d=>(cad.fora??'1088, 1097').split(/\D+/);
 function view(d){const f=fora(d),rows=d.rows.filter(x=>!f.includes(x.op)),tem=new Set(rows.map(x=>x.p));return{...d,rows,tot:Object.fromEntries(Object.entries(d.tot).filter(([p])=>tem.has(p)))}}
 const ini=n=>E(n.replace(/^[\d.]+ /,'').split(' ').slice(0,2).map(w=>w[0]).join(''));
@@ -351,12 +354,14 @@ function menu(){const ex=cad.extra.length,ca=cad.cana.length,nv=Object.values(vi
   ['O.S.','','Conferir O.S.',IC['O.S.'],'Bloco, estágio, grupo e operação'],
   ['Regras','','Regras',IC['Regras'],'Veja e edite o que o app confere'],
   ['Preços','','Preços',IC['Preços'],'Tabela CTT, safra '+E(cad.safra)]];
+ if(eu.master)it.push(['Usuários','','Usuários',IC['Usuários'],'Criar e gerenciar acessos']);
  return `<div class="hero">Terceiros Ipiranga, safra ${E(cad.safra)}<strong>O que você quer fazer?</strong><div><span>Extra frete<b>${ex} equip.</b></span><span>Canavieiros<b>${ca} veículos</b></span><span>Faixas de preço<b>${precos.length}</b></span></div></div><div class="menu">`+it.map(([t,s,n,ic,ds])=>`<button class="mi" data-a="go" data-v="${t}|${s}"><i><svg viewBox="0 0 24 24"><path d="${ic}"/></svg></i><b>${n}</b><small>${ds}</small></button>`).join('')+'</div>'}
 function draw(){
- $('#nav').innerHTML=Object.keys(IC).map(t=>btn('tab',`<svg viewBox="0 0 24 24"><path d="${IC[t]}"/></svg>${t}`,t,(t==tab?'on':'')+(['Extra frete','Canavieiros','Preços'].includes(t)?' sec':''))).join('');
+ $('#nav').innerHTML=Object.keys(IC).filter(t=>t!='Usuários'||eu.master).map(t=>btn('tab',`<svg viewBox="0 0 24 24"><path d="${IC[t]}"/></svg>${t}`,t,(t==tab?'on':'')+(['Extra frete','Canavieiros','Preços','Usuários'].includes(t)?' sec':''))).join('');
  if(!pronto){$('#app').innerHTML='<h2>Carregando...</h2>';return}
  let h=`<h2>${tab=='Conferir'?'Conferência':tab}</h2>`+(msg?`<div class="card w">${E(msg)}</div>`:'');
  if(tab=='Início'){$('#app').innerHTML=h+menu();return}
+ if(tab=='Usuários'){$('#app').innerHTML=h+viewUsuarios();return}
  if(tab=='O.S.'||tab=='Regras'){$('#app').innerHTML=h+(tab=='Regras'?viewRegras():viewOS());return}
  const fech=tab=='Fechamento'||tab=='Conferir',seg=`<div class="row">${btn('modo','Extra frete','extra',modo=='extra'?'p':'')}${btn('modo','Fretistas','frete',modo=='frete'?'p':'')}</div>`;
  if(fech&&modo=='frete'){$('#app').innerHTML=h+seg+freteView();return}
@@ -370,7 +375,7 @@ function draw(){
    h+='<h3>Outras verificações</h3>'+Object.entries({un:'Unidade errada',pr:'Preço ou cálculo',leit:'Leitura do PDF',sem:'Sem regra cadastrada',regra:'Suas regras'}).map(([g,t])=>{let l=is.filter(x=>x.g==g);if(g=='sem')l=[...new Map(l.map(x=>[x.eq+x.un,x])).values()];
     return`<details ${l.length?'open':''}><summary>${t}<b class="${l.length?'w':''}">${l.length||'Tudo certo'}</b></summary>${l.map(x=>row(`${x.doc?'Doc. '+E(x.doc):E(x.p)}`,`Equip. ${E(x.eq)}, dia ${E(x.dia)}<br>${E(x.p)}<br>${E(x.t)}`,g=='sem'?btn('ok','Aceitar',x.eq+'|'+x.un):`<span>${g=='un'?btn('ok','Aceitar',x.eq+'|'+x.un):''} ${btn('fix','Corrigido',chave(d,x))}</span>`)).join('')}</details>`}).join('')+(feitos.length?`<details><summary>Corrigidos<b>${feitos.length}</b></summary>${feitos.map(x=>row('Doc. '+E(x.par?x.par.map(r=>r.doc).join(' e '):x.doc),'Equip. '+E(x.eq),btn('undo','Desfazer',chave(d,x)))).join('')}</details>`:'')}
   else h+=vazio('Nada para conferir ainda','Marcador repetido, unidade errada e preço fora do usual aparecem aqui assim que você enviar o PDF.','Envie o PDF do GAtec')}
- else if(tab=='Preços')h+=`<div class="row">${btn('safra',`Safra ${E(cad.safra)}, vigência ${E(cad.vig)}`)}${btn('preco','Nova faixa','','p')}${btn('reaj','Reajustar %')}</div><div class="card x"><table><thead><tr><th>Distância (km)</th><th>Frete</th><th>CCT mecânico</th></tr></thead><tbody>${precos.map((l,i)=>`<tr data-a="preco" data-v="${i}"><td>${E(l.km)}</td><td>${D2(l.f)}</td><td>${D2(l.c)}</td></tr>`).join('')}</tbody></table><small>R$ por tonelada. Toque numa linha para editar.</small></div><div class="card"><h3>Exportar com a logo</h3><div class="row"><select id="ex"><option value="f">Somente frete</option><option value="c">Somente CCT</option><option value="fc">Frete e CCT</option></select>${btn('png','Imagem (WhatsApp)','','p')}${btn('pdf','PDF')}</div></div>`;
+ else if(tab=='Preços')h+=`<div class="row">${btn('safra',`Safra ${E(cad.safra)}, vigência ${E(cad.vig)}`)}${btn('preco','Nova faixa','','p')}${btn('reaj','Reajustar %')}</div><div class="card x"><table><thead><tr><th>Distância (km)</th><th>Frete</th><th>CCT mecânico</th></tr></thead><tbody>${precos.map((l,i)=>`<tr data-a="preco" data-v="${i}"><td>${E(l.km)}</td><td>${D2(l.f)}</td><td>${D2(l.c)}</td></tr>`).join('')}</tbody></table><small>R$ por tonelada.${eu.master?' Toque numa linha para editar.':''}</small></div><div class="card"><h3>Exportar com a logo</h3><div class="row"><select id="ex"><option value="f">Somente frete</option><option value="c">Somente CCT</option><option value="fc">Frete e CCT</option></select>${btn('png','Imagem (WhatsApp)','','p')}${btn('pdf','PDF')}</div></div>`;
  else if(tab=='Canavieiros'&&subC=='via')h+=`<div class="row">${btn('sub','Cadastro','cad')}${btn('sub','Viagens por frente','via','p')}</div>`+viaView();
  else h+=(tab=='Canavieiros'?`<div class="row">${btn('sub','Cadastro','cad','p')}${btn('sub','Viagens por frente','via')}</div>`:'')+`<div class="row">${expBtns(tab=='Extra frete'?'extra':'cana','')}</div><div class="row"><input id="q" placeholder="Buscar nome, frota ou placa" value="${E(q)}">${btn(tab=='Extra frete'?'extra':'cana',tab=='Extra frete'?'+ Equipamento':'+ Caminhão','','p')}</div><div id="l">${lista()}</div>`;
  $('#app').innerHTML=h}
@@ -516,6 +521,7 @@ conectar=async()=>{
  sb=supabase.createClient(SB_URL,SB_KEY);
  let{data:{session}}=await sb.auth.getSession();
  while(!session){await new Promise(ok=>{const g=$('#login');g.showModal();$('#entrar').onclick=async()=>{const{data,error}=await sb.auth.signInWithPassword({email:$('#em').value.trim(),password:$('#se').value});if(error)$('#le').textContent='E-mail ou senha incorretos.';else{session=data.session;g.close();ok()}}})}
+ await primeiroAcesso();
  return sb};
 document.addEventListener('click',async e=>{if(e.target.id=='sair'){await sb?.auth.signOut();location.reload()}});
 draw();
