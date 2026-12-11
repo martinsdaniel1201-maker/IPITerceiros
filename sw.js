@@ -1,5 +1,5 @@
 // sw.js - Ipiranga Terceiros PWA
-const CACHE_NAME = 'ipiranga-terceiros-v1.8.0';
+const CACHE_NAME = 'ipiranga-terceiros-v1.9.0';
 const ASSETS = [
   './',
   './index.html',
@@ -51,7 +51,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   event.respondWith(
-    fetch(event.request)
+    fetch(event.request, event.request.url.startsWith(self.location.origin) ? { cache: 'no-cache' } : {})
       .then((response) => {
         // Guarda uma cópia atualizada no cache se for um recurso estático
         if (response.status === 200 && event.request.method === 'GET') {

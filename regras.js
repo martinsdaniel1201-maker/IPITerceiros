@@ -1,4 +1,5 @@
 // regras.js: motor de regras, tela de O.S. e tela de Regras
+const VERSAO='1.9';
 let osLista={},arv=null,rgArea='os',ed=null,arvNova=null;
 const CAMPOS={
 os:{processo:'Processo',subprocesso:'SubProcesso',grupo:'Grupo da operação',operacao:'Operação',bloco:'Bloco',estagio:'Estágio de corte',frente:'Frente',tipo:'Tipo de O.S.',status:'Status',fazenda:'Fazenda (código)',talhao:'Talhão',area:'Área do talhão',material:'Material (código)'},
@@ -74,14 +75,14 @@ function analisa(o){const P=new Map(),aplic=new Set();
   for(const t of o.talhoes){const r={...o,...t,...op};for(const g of ativas('os'))if(aplica(g,r)){aplic.add(g.id);if(viola(g,r)){const campos=[...new Set([...g.se,...g.entao].map(k=>k.c))];add(g.id,g.nivel,g.nome,campos.map(c=>`${CAMPOS.os[c]}: ${[].concat(r[c]).join(', ')||'vazio'}`).join(' · '),'talhão '+t.talhao)}}}}
  const aberta=x=>!/encerr|cancel/i.test(x.status||''),chT=t=>t.fazenda+'|'+t.talhao;
  if(on('o-dup')&&aberta(o))for(const b of Object.values(osLista)){if(b.n==o.n||!aberta(b))continue;
-  for(const op of o.ops)if(b.ops.some(x=>x.operacao==op.operacao))for(const t of o.talhoes)if(t.talhao!='999'&&b.talhoes.some(x=>chT(x)==chT(t)))add('dup','atencao','Possível duplicidade',`${op.operacao} ${op.nome} também está na O.S. ${b.n}, fazenda ${t.fzNome}`,'talhão '+t.talhao)}
+  for(const op of o.ops)if(b.ops.some(x=>x.operacao==op.operacao))for(const t of o.talhoes)if(t.talhao!='999'&&t.fazenda!='999'&&b.talhoes.some(x=>chT(x)==chT(t)))add('dup','atencao','Possível duplicidade',`${op.operacao} ${op.nome} também está na O.S. ${b.n}, fazenda ${t.fzNome}`,'talhão '+t.talhao)}
  if(on('o-sist')&&/DRONE|A[EÉ]RE/i.test(o.frente||''))for(const op of o.ops)if(op.sistema&&!/^1-A[EÉ]REA/i.test(op.sistema))add('sist','erro','Sistema de aplicação',`Frente ${o.frente}: ${op.operacao} ${op.nome} está como ${op.sistema}. O correto é 1-AÉREA.`)
  const todos=[...P.values()],pend=todos.filter(p=>!cad.ok?.[p.k]);
  return{o,todos,pend,aplic,nivel:pend.some(p=>p.nivel=='erro')?'erro':pend.length?'atencao':'ok'}}
 
 const selo=n=>`<span class="selo ${n}">${{erro:'Erro',atencao:'Atenção',ok:'Tudo certo'}[n]}</span>`;
 function viewOS(){const A=Object.values(osLista).map(analisa).sort((a,b)=>'erro atencao ok'.indexOf(a.nivel)-'erro atencao ok'.indexOf(b.nivel)),q=n=>A.filter(a=>a.nivel==n).length,notas=motor().filter(g=>g.tipo=='nota'&&g.ativo&&g.area=='os');
- let h=`<div class="row"><label class="up">Enviar PDF de O.S.<input id="fos" type="file" accept="application/pdf" multiple hidden></label>${A.length?btn('os-copiar','Copiar pendências')+btn('os-limpar','Limpar','','w'):''}</div>`+(arv?'':`<button class="alert" data-a="rg-ir" data-v="arvore"><b>Importe a árvore de processos para conferir as operações</b><b>Importar</b></button>`);
+ let h=`<p><small>Regras versão ${VERSAO}</small></p><div class="row"><label class="up">Enviar PDF de O.S.<input id="fos" type="file" accept="application/pdf" multiple hidden></label>${A.length?btn('os-copiar','Copiar pendências')+btn('os-limpar','Limpar','','w'):''}</div>`+(arv?'':`<button class="alert" data-a="rg-ir" data-v="arvore"><b>Importe a árvore de processos para conferir as operações</b><b>Importar</b></button>`);
  if(!A.length)return h+vazio('Comece aqui','Bloco, estágio, grupo e operação são conferidos na hora.','Envie uma ou várias O.S.');
  return h+`<div class="hero">O.S. analisadas<strong>${A.length}</strong><div><span>Com erro<b>${q('erro')}</b></span><span>Atenção<b>${q('atencao')}</b></span><span>Tudo certo<b>${q('ok')}</b></span></div></div>`+A.map(({o,todos,pend,aplic,nivel})=>`<details ${A.length==1?'open':''}><summary><span class="nm">O.S. ${E(o.n)}<small>Proc. ${E(o.processo)} · Sub ${E(o.subprocesso)} ${E(arv?.itens.find(a=>a[0]==o.processo&&a[1]==o.subprocesso)?.[2]||'')} · ${E(o.frente)} · ${E(o.areaTotal)} ha${o.folhas.size>1?' · '+o.folhas.size+' folhas':''}</small></span>${selo(nivel)}</summary>
  ${pend.map(p=>row(`${selo(p.nivel)} ${E(p.titulo)}`,E(p.texto)+(p.onde.size?'<br>'+E([...p.onde].join(', ')):''),btn('fix','Aceitar',p.k))).join('')}
