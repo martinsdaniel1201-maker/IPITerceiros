@@ -1,5 +1,5 @@
 // regras.js: motor de regras, tela de O.S. e tela de Regras
-const VERSAO='1.9';
+const VERSAO='2.0';
 let osLista={},arv=null,rgArea='os',ed=null,arvNova=null;
 const CAMPOS={
 os:{processo:'Processo',subprocesso:'SubProcesso',grupo:'Grupo da operação',operacao:'Operação',bloco:'Bloco',estagio:'Estágio de corte',frente:'Frente',tipo:'Tipo de O.S.',status:'Status',fazenda:'Fazenda (código)',talhao:'Talhão',area:'Área do talhão',material:'Material (código)'},
@@ -32,7 +32,7 @@ const SEMENTE=[
 ].map(([id,nome,se,en,nivel='erro'])=>({id,area:'os',nome,nivel,ativo:true,se:cd('processo=10&'+se),entao:cd(en)}));
 // replantio não é cobrado como plantio novo
 for(const g of SEMENTE)if(['b500','l-est'].includes(g.id))g.se.push({c:'operacao',op:'ne',v:'1069'});
-const AUTO={os:[['o-arv','Operação precisa existir na árvore, no processo, subprocesso e grupo da O.S.'],['o-inat','Avisar operação marcada para inativar'],['o-area','Soma dos talhões fecha com a área total'],['o-dup','Mesma operação no mesmo talhão em duas O.S. abertas (compara os PDFs enviados juntos)'],['o-sist','Frente de drone ou aérea precisa estar com sistema 1-AÉREA']],
+const AUTO={os:[['o-arv','Operação precisa existir na árvore, no processo, subprocesso e grupo da O.S.'],['o-inat','Avisar operação marcada para inativar'],['o-area','Soma dos talhões fecha com a área total'],['o-dup','Mesma operação no mesmo talhão em duas O.S. abertas (compara os PDFs enviados juntos; não vale para a operação 1032 nem para a fazenda 999)'],['o-sist','Frente de drone ou aérea precisa estar com sistema 1-AÉREA']],
 extra:[['x-un','Unidade aceita por equipamento (edite em Extra frete)'],['x-sem','Equipamento sem regra de unidade'],['x-moda','Preço diferente do usual da unidade'],['x-calc','Quantidade × preço = valor','tolCalc','Tolerância em R$',.06],['x-dup','Marcador lançado duas vezes','dup','Sobreposição mínima (%)',50],['x-leit','Soma lida = total do PDF','tolTot','Tolerância em R$',1]],
 frete:[['f-preco','Preço pago bate com a faixa de km (edite em Preços)','tolFrete','Tolerância em R$/t',.006]]};
 const on=id=>!cad.params?.off?.[id],par=(k,d)=>cad.params?.[k]??d;
@@ -75,7 +75,7 @@ function analisa(o){const P=new Map(),aplic=new Set();
   for(const t of o.talhoes){const r={...o,...t,...op};for(const g of ativas('os'))if(aplica(g,r)){aplic.add(g.id);if(viola(g,r)){const campos=[...new Set([...g.se,...g.entao].map(k=>k.c))];add(g.id,g.nivel,g.nome,campos.map(c=>`${CAMPOS.os[c]}: ${[].concat(r[c]).join(', ')||'vazio'}`).join(' · '),'talhão '+t.talhao)}}}}
  const aberta=x=>!/encerr|cancel/i.test(x.status||''),chT=t=>t.fazenda+'|'+t.talhao;
  if(on('o-dup')&&aberta(o))for(const b of Object.values(osLista)){if(b.n==o.n||!aberta(b))continue;
-  for(const op of o.ops)if(b.ops.some(x=>x.operacao==op.operacao))for(const t of o.talhoes)if(t.talhao!='999'&&t.fazenda!='999'&&b.talhoes.some(x=>chT(x)==chT(t)))add('dup','atencao','Possível duplicidade',`${op.operacao} ${op.nome} também está na O.S. ${b.n}, fazenda ${t.fzNome}`,'talhão '+t.talhao)}
+  for(const op of o.ops)if(op.operacao!='1032'&&b.ops.some(x=>x.operacao==op.operacao))for(const t of o.talhoes)if(t.talhao!='999'&&t.fazenda!='999'&&b.talhoes.some(x=>chT(x)==chT(t)))add('dup','atencao','Possível duplicidade',`${op.operacao} ${op.nome} também está na O.S. ${b.n}, fazenda ${t.fzNome}`,'talhão '+t.talhao)}
  if(on('o-sist')&&/DRONE|A[EÉ]RE/i.test(o.frente||''))for(const op of o.ops)if(op.sistema&&!/^1-A[EÉ]REA/i.test(op.sistema))add('sist','erro','Sistema de aplicação',`Frente ${o.frente}: ${op.operacao} ${op.nome} está como ${op.sistema}. O correto é 1-AÉREA.`)
  const todos=[...P.values()],pend=todos.filter(p=>!cad.ok?.[p.k]);
  return{o,todos,pend,aplic,nivel:pend.some(p=>p.nivel=='erro')?'erro':pend.length?'atencao':'ok'}}
