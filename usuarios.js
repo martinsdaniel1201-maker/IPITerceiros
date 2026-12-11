@@ -19,7 +19,7 @@ async function primeiroAcesso(){const{data,error}=await sb.rpc('terceiros_meu_ac
 async function carregarUsuarios(){try{usuarios=(await chamar({acao:'listar'})).usuarios}catch(e){usuarios=[];msg=e.message}draw()}
 function viewUsuarios(){if(!eu.master)return'<div class="card">Acesso restrito ao administrador.</div>';
  if(!usuarios){carregarUsuarios();return'<div class="card">Carregando usuários...</div>'}
- return`<div class="row">${btn('us-novo','+ Novo usuário','','p')}</div>`+usuarios.map((u,i)=>`<div class="card"><div class="r" style="border:0;padding:0"><span><b style="white-space:normal">${E(u.nome||(u.master?'Administrador':u.email))}</b><small>${E(u.email)}<br>${u.ultimo?'Último acesso em '+new Date(u.ultimo).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'Nunca acessou'}</small></span><span class="selo ${u.master?'ok':!u.ativo?'erro':u.trocar_senha?'atencao':'ok'}">${u.master?'ADM master':!u.ativo?'Desativado':u.trocar_senha?'Senha provisória':'Consulta'}</span></div>${u.master?'':`<div class="row" style="margin:10px 0 0">${btn('us-editar','Editar',i)}${btn('us-senha','Nova senha',i)}${btn('us-ativo',u.ativo?'Desativar':'Ativar',i)}${btn('us-excluir','Excluir',i,'w')}</div>`}</div>`).join('')}
+ return`<div class="row">${btn('us-novo','+ Novo usuário','','p')}</div>`+usuarios.map((u,i)=>`<div class="card"><div class="r" style="border:0;padding:0"><span><b style="white-space:normal">${E(u.nome||(u.master?'Administrador':u.email))}</b><small>${E(u.email)}<br>${u.ultimo?'Último acesso em '+new Date(u.ultimo).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'Nunca acessou'}</small></span><span class="selo ${u.master?'ok':!u.ativo?'erro':u.trocar_senha?'atencao':'ok'}">${u.master?'ADM master':!u.ativo?'Desativado':u.trocar_senha?'Senha provisória':'Conferente'}</span></div>${u.master?'':`<div class="row" style="margin:10px 0 0">${btn('us-editar','Editar',i)}${btn('us-senha','Nova senha',i)}${btn('us-ativo',u.ativo?'Desativar':'Ativar',i)}${btn('us-excluir','Excluir',i,'w')}</div>`}</div>`).join('')}
 
 const provisoria=()=>'Ipi-'+Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>'abcdefghjkmnpqrstuvwxyz23456789'[n%31]).join('');
 function janela(titulo,campos,enviar){const g=$('#dlg');
@@ -32,7 +32,7 @@ function entregar(email,senha){const g=$('#dlg'),t=`Acesso ao app Terceiros Ipir
  if(!g.open)g.showModal();$('#uc').onclick=e=>navigator.clipboard.writeText(t).then(()=>e.target.textContent='Copiado');$('#uf').onclick=()=>g.close()}
 
 // consulta: bloqueia ações de edição (o banco também recusa)
-window.addEventListener('click',e=>{const a=e.target.closest('[data-a]')?.dataset.a;if(!eu.master&&/^(fix|undo|ok|add|ren|extra|cana|preco|reaj|safra|ve|vdel|rg-(edit|liga|auto|par|fora|arv))$/.test(a))e.stopPropagation()},true);
+window.addEventListener('click',e=>{const a=e.target.closest('[data-a]')?.dataset.a;if(!eu.master&&/^(ok|add|ren|extra|cana|preco|reaj|safra|vdel|rg-(edit|liga|auto|par|fora|arv))$/.test(a))e.stopPropagation()},true);
 
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b||!b.dataset.a.startsWith('us-'))return;
  const{a,v}=b.dataset,u=usuarios?.[+v];msg='';
